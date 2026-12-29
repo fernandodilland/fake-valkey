@@ -108,22 +108,30 @@ impl RealServer {
     /// Runs `$VALKEY_SERVER`, or `valkey-server` if it is not set.
     pub fn start() -> Self {
         let program = env::var("VALKEY_SERVER").unwrap_or_else(|_| "valkey-server".into());
-        let address = TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap();
-        let port = address.port().to_string();
-        let process = Command::new(&program)
-            .args(["--bind", "127.0.0.1", "--save", "", "--port", &port])
-            .stdout(Stdio::null())
-            .spawn()
-            .unwrap_or_else(|error| panic!("cannot run {program}: {error}"));
-        let server = Self { process, address };
-        for _ in 0..200 {
-            sleep(Duration::from_millis(25));
-            if TcpStream::connect(address).is_ok() {
-                return server;
+        // Another program can take the free port first. The server then exits, and
+        // it is started again on a different one.
+        for _ in 0..5 {
+            let address = TcpListener::bind("127.0.0.1:0")
+                .unwrap()
+                .local_addr()
+                .unwrap();
+            let mut process = Command::new(&program)
+                .args(["--bind", "127.0.0.1", "--save", "", "--port"])
+                .arg(address.port().to_string())
+                .stdout(Stdio::null())
+                .spawn()
+                .unwrap_or_else(|error| panic!("cannot run {program}: {error}"));
+            for _ in 0..200 {
+                sleep(Duration::from_millis(25));
+                if process.try_wait().unwrap().is_some() {
+                    break;
+                }
+                if TcpStream::connect(address).is_ok() {
+                    return Self { process, address };
+                }
             }
+            let _ = process.kill();
+            let _ = process.wait();
         }
         panic!("{program} did not start");
     }
