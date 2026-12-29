@@ -1,0 +1,25 @@
+[package]
+name = "fake-valkey"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.88"
+description = "An in-process Valkey and Redis server for tests, with a clock you control and no dependencies"
+authors = ["Fernando Dilland"]
+license = "MIT"
+repository = "https://github.com/fernandodilland/fake-valkey"
+documentation = "https://docs.rs/fake-valkey"
+readme = "README.md"
+keywords = ["valkey", "redis", "testing", "mock", "server"]
+categories = ["development-tools::testing", "database"]
+exclude = [".github/", "docs/"]
+
+[dev-dependencies]
+redis = { version = "1", features = ["aio", "tokio-comp"] }
+tokio = { version = "1", features = ["macros", "rt"] }
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
